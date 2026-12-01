@@ -3,7 +3,16 @@
 from typing import Any
 from unittest.mock import patch
 
-from newa.services.ai_service import AIService
+from newa.services.ai_service import AIService, is_anthropic_url
+
+
+def test_is_anthropic_url() -> None:
+    """Detection is based on the URL path, not the query string."""
+    assert is_anthropic_url('https://api.enmaas.devshift.net/v1/messages')
+    assert is_anthropic_url('https://api.anthropic.com/v1/messages/')
+    assert not is_anthropic_url(
+        'https://example.com/v1/chat/completions?redirect=/v1/messages')
+    assert not is_anthropic_url('https://generativelanguage.googleapis.com/v1beta')
 
 
 @patch('newa.services.ai_service.requests.post')
@@ -33,6 +42,8 @@ def test_query_ai_model_anthropic(post: Any) -> None:
     assert payload['max_tokens'] == 4096
     assert payload['system'] == 'system prompt'
     assert payload['messages'] == [{'role': 'user', 'content': 'user message'}]
+    # Redirects must not be followed: they would forward the x-api-key
+    assert post.call_args.kwargs['allow_redirects'] is False
 
 
 @patch('newa.services.ai_service.requests.post')
@@ -54,6 +65,7 @@ def test_query_ai_model_openai(post: Any) -> None:
     payload = post.call_args.kwargs['json']
 
     assert headers['Authorization'] == 'Bearer secret-key'
+    assert post.call_args.kwargs['allow_redirects'] is True
     assert payload['messages'] == [
         {'role': 'system', 'content': 'system prompt'},
         {'role': 'user', 'content': 'user message'},

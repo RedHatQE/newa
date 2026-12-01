@@ -12,7 +12,7 @@ from newa.cli.summarize_helpers import (
     format_jira_issue_details,
     )
 from newa.cli.utils import initialize_state_dir
-from newa.services.ai_service import AIService
+from newa.services.ai_service import AIService, is_anthropic_url
 from newa.services.jira_connection import JiraConnection
 
 
@@ -244,6 +244,13 @@ def cmd_summarize(ctx: CLIContext, preview: bool) -> None:
             '  - OAuth2 (oauth2_client_secret_file in [ai] section or '
             'NEWA_AI_OAUTH2_CLIENT_SECRET_FILE env var), or\n'
             '  - Vertex AI URL (uses Application Default Credentials)')
+        return
+
+    # Anthropic Messages endpoints authenticate with the API key only
+    if is_anthropic_url(ctx.settings.ai_api_url) and not has_api_token:
+        ctx.logger.error(
+            'Anthropic Messages API endpoints require an API token: '
+            'api_token in [ai] section or NEWA_AI_API_TOKEN env var')
         return
 
     # Initialize services
