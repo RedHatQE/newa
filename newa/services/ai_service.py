@@ -298,6 +298,7 @@ class AIService:
         # Detect API type based on URL
         is_gemini = 'generativelanguage.googleapis.com' in self.api_url
         is_vertex = 'aiplatform.googleapis.com' in self.api_url
+        is_anthropic = '/v1/messages' in self.api_url
 
         # Determine authentication method
         use_oauth2 = is_gemini and self._is_oauth2_configured()
@@ -420,6 +421,31 @@ class AIService:
                         }],
                     }],
                 }
+        elif is_anthropic:
+            # Anthropic Messages API (e.g. api.anthropic.com or compatible
+            # gateways such as ENMAAS exposing /v1/messages)
+            if not self.api_token:
+                raise Exception("AI API token is not configured")
+
+            url_with_key = self.api_url
+            # On /v1/messages the key goes into x-api-key only: gateways
+            # reject Authorization: Bearer when anthropic-version is present.
+            headers = {
+                "Content-Type": "application/json",
+                "x-api-key": self.api_token,
+                "anthropic-version": "2023-06-01",
+                }
+
+            payload = {
+                "model": self.model,
+                "max_tokens": 4096,
+                "system": system_prompt,
+                "messages": [{
+                    "role": "user",
+                    "content": user_message,
+                    }],
+                }
+
         else:
             # OpenAI-compatible API format
             if not self.api_token:
@@ -446,7 +472,7 @@ class AIService:
             result = response.json()
 
             # Extract response based on API type
-            if is_vertex_anthropic:
+            if is_vertex_anthropic or is_anthropic:
                 return str(result['content'][0]['text'])
             if is_gemini or is_vertex:
                 return str(result['candidates'][0]['content']['parts'][0]['text'])

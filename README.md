@@ -2301,7 +2301,7 @@ It processes multiple files with the `execute-` prefix from the state directory.
 
 The AI service configuration must be provided in the `newa.conf` file under the `[ai]` section or via environment variables `NEWA_AI_API_URL`, `NEWA_AI_API_TOKEN`, and `NEWA_AI_API_MODEL`.
 
-The summarize command supports OpenAI-compatible APIs, Google Gemini APIs, and Google Vertex AI. The API type is automatically detected based on the URL.
+The summarize command supports OpenAI-compatible APIs, Anthropic Messages APIs (including compatible gateways such as EnMaaS), Google Gemini APIs, and Google Vertex AI. The API type is automatically detected based on the URL.
 
 #### AI Configuration
 
@@ -2315,6 +2315,16 @@ The summarize command supports OpenAI-compatible APIs, Google Gemini APIs, and G
 - `oauth2_token_file`: Path to cached OAuth2 token file (optional, defaults to `~/.newa_oauth2_token.json`)
 
 **Note:** The `system_prompt` parameter allows you to customize how the AI analyzes and summarizes test results. When not specified, NEWA uses a built-in prompt optimized for ReportPortal launch summaries in Jira format. You might want to customize this if you need different formatting, additional analysis criteria, or organization-specific requirements.
+
+**Anthropic Messages API Configuration:**
+
+URLs containing `/v1/messages` use the Anthropic Messages format (e.g. the Anthropic API or compatible gateways such as EnMaaS). The key is sent via the `x-api-key` header together with the required `anthropic-version` header (do not use `Authorization: Bearer` on this endpoint):
+```
+[ai]
+api_url = <anthropic-messages-endpoint-url>
+api_token = <gateway-api-key>
+api_model = <model-name>
+```
 
 **Google Gemini API Configuration:**
 
