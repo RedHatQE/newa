@@ -5,6 +5,7 @@ import os
 import warnings
 from pathlib import Path
 from typing import Any, Optional
+from urllib.parse import urlparse
 
 import requests
 
@@ -127,6 +128,15 @@ FORMATTING:
     Ensure the tone is objective and analytical.
 """.strip()
 # fmt: on
+
+
+def is_anthropic_url(api_url: str) -> bool:
+    """Check whether the URL points to an Anthropic Messages API endpoint.
+
+    Based on the URL path only, so that a query string containing
+    '/v1/messages' cannot trigger a wrong detection.
+    """
+    return urlparse(api_url).path.rstrip('/').endswith('/v1/messages')
 
 
 @define
@@ -298,7 +308,7 @@ class AIService:
         # Detect API type based on URL
         is_gemini = 'generativelanguage.googleapis.com' in self.api_url
         is_vertex = 'aiplatform.googleapis.com' in self.api_url
-        is_anthropic = '/v1/messages' in self.api_url
+        is_anthropic = is_anthropic_url(self.api_url)
 
         # Determine authentication method
         use_oauth2 = is_gemini and self._is_oauth2_configured()
@@ -466,7 +476,11 @@ class AIService:
                 }
 
         try:
-            response = requests.post(url_with_key, headers=headers, json=payload, timeout=60)
+            # Do not follow redirects for Anthropic endpoints: a redirect
+            # to another host would forward the x-api-key header with it.
+            allow_redirects = not is_anthropic
+            response = requests.post(url_with_key, headers=headers, json=payload, timeout=60,
+                                     allow_redirects=allow_redirects)
             response.raise_for_status()
 
             result = response.json()
