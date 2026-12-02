@@ -12,7 +12,7 @@ try:
 except ModuleNotFoundError:
     from attr import define, field
 
-from newa.utils.helpers import short_sleep
+from newa.utils.helpers import no_tls_verify, short_sleep
 
 # Compiled regex pattern for matching URLs in comments (used for sanitization)
 _URL_PATTERN = re.compile(r'(https?://[^\s]+)')
@@ -204,7 +204,7 @@ class JiraConnection:
         """
         if self._connection is None:
             # Configure API version (use v2 for both Cloud and Server)
-            options = {'rest_api_version': '2'}
+            options = {'rest_api_version': '2', 'verify': not no_tls_verify()}
             auth_type = 'email + API token' if self.is_cloud else 'Personal Access Token'
 
             try:
@@ -366,7 +366,9 @@ class JiraConnection:
             params = {'query': user_email}
 
             try:
-                response = requests.get(url, params=params, headers=headers, auth=auth, timeout=30)
+                response = requests.get(
+                    url, params=params, headers=headers, auth=auth, timeout=30,
+                    verify=not no_tls_verify())
                 response.raise_for_status()
                 users = response.json()
                 short_sleep()
@@ -477,6 +479,7 @@ class JiraConnection:
                 headers=headers,
                 auth=auth,
                 timeout=30,
+                verify=not no_tls_verify(),
                 )
             response.raise_for_status()
             result = cast(dict[str, Any], response.json())

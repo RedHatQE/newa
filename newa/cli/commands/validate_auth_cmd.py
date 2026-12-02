@@ -10,6 +10,7 @@ from newa.cli.initialization import (
     initialize_et_connection,
     initialize_rp_connection,
     )
+from newa.utils.helpers import no_tls_verify
 
 
 def _describe_source(ctx: CLIContext, path: str, kind: str, present: bool) -> str:
@@ -85,6 +86,7 @@ def _test_testing_farm(ctx: CLIContext) -> tuple[bool, str, Optional[str], str]:
             endpoint,
             headers={"Authorization": f"Bearer {token}"},
             timeout=15,
+            verify=not no_tls_verify(),
             )
         if response.status_code == 200:
             return True, "Token valid", endpoint, source

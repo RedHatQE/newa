@@ -13,6 +13,18 @@ def short_sleep() -> None:
     time.sleep(SHORT_SLEEP)
 
 
+def no_tls_verify() -> bool:
+    """
+    Check whether TLS certificate verification should be disabled.
+
+    Controlled by the NEWA_TLS_NO_VERIFY environment variable: setting it
+    to '1', 'true', 'yes' or 'on' (case-insensitive) disables certificate
+    verification for all HTTPS requests newa makes. Intended for debugging
+    against instances with self-signed or broken certificates.
+    """
+    return os.environ.get('NEWA_TLS_NO_VERIFY', '').strip().lower() in ('1', 'true', 'yes', 'on')
+
+
 def get_url_basename(url: str) -> str:
     return os.path.basename(urllib.parse.urlparse(url).path)
 

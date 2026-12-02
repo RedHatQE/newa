@@ -28,6 +28,7 @@ from newa.models.recipes import (
     RecipeContext,
     RecipeEnvironment,
     )
+from newa.utils.helpers import no_tls_verify
 from newa.utils.http import ResponseContentType, get_request
 
 if TYPE_CHECKING:
@@ -210,6 +211,11 @@ class Request(Cloneable, Serializable):
                         '--context',
                         'newa_report_rp=1',
                         ]
+            if no_tls_verify():
+                # propagate the disabled TLS verification to tmt's
+                # reportportal plugin running in the Testing Farm request
+                command += ['--tmt-environment',
+                            'TMT_PLUGIN_REPORT_REPORTPORTAL_SSL_VERIFY=false']
             desc = (self.reportportal.get("suite_description", None)
                     or self.description)
             if desc:

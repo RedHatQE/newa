@@ -11,6 +11,8 @@ try:
 except ModuleNotFoundError:
     from attr import define
 
+from newa.utils.helpers import no_tls_verify
+
 if TYPE_CHECKING:
     import logging
     from typing import Any
@@ -127,7 +129,7 @@ class ReportPortal:
         url = urllib.parse.urljoin(
             self.url, "/api/users")
         headers = {"Authorization": f"bearer {self.token}", "Content-Type": "application/json"}
-        req = requests.get(url, headers=headers)
+        req = requests.get(url, headers=headers, verify=not no_tls_verify())
         if req.status_code in HTTP_STATUS_CODES_OK:
             return req.json()
         raise ReportPortalError(req.status_code, url, req.text)
@@ -161,7 +163,7 @@ class ReportPortal:
         if params:
             url = f'{url}?{urllib.parse.urlencode(params)}'
         headers = {"Authorization": f"bearer {self.token}", "Content-Type": "application/json"}
-        req = requests.get(url, headers=headers)
+        req = requests.get(url, headers=headers, verify=not no_tls_verify())
         if req.status_code in HTTP_STATUS_CODES_OK:
             return req.json()
         raise ReportPortalError(req.status_code, url, req.text)
@@ -174,7 +176,7 @@ class ReportPortal:
         url = urllib.parse.urljoin(
             self.url, f'/api/v{version}/{Q(self.project)}/{Q(path.lstrip("/"))}')
         headers = {"Authorization": f"bearer {self.token}", "Content-Type": "application/json"}
-        req = requests.put(url, headers=headers, json=json)
+        req = requests.put(url, headers=headers, json=json, verify=not no_tls_verify())
         if req.status_code in HTTP_STATUS_CODES_OK:
             return req.json()
         raise ReportPortalError(req.status_code, url, req.text)
@@ -188,7 +190,7 @@ class ReportPortal:
             self.url,
             f'/api/v{version}/{Q(self.project)}/{Q(path.lstrip("/"))}')
         headers = {"Authorization": f"bearer {self.token}", "Content-Type": "application/json"}
-        req = requests.post(url, headers=headers, json=json)
+        req = requests.post(url, headers=headers, json=json, verify=not no_tls_verify())
         if req.status_code in HTTP_STATUS_CODES_OK:
             return req.json()
         raise ReportPortalError(req.status_code, url, req.text)
@@ -201,7 +203,7 @@ class ReportPortal:
             self.url,
             f'/api/v{version}/{Q(self.project)}/{Q(path.lstrip("/"))}')
         headers = {"Authorization": f"bearer {self.token}", "Content-Type": "application/json"}
-        req = requests.delete(url, headers=headers)
+        req = requests.delete(url, headers=headers, verify=not no_tls_verify())
         return req.status_code in HTTP_STATUS_CODES_OK
 
     def remove_test_suite_by_tag(self,

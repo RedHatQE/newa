@@ -8,6 +8,8 @@ import requests
 import urllib3.response
 from requests_kerberos import HTTPKerberosAuth
 
+from newa.utils.helpers import no_tls_verify
+
 if TYPE_CHECKING:
     from typing_extensions import TypeAlias
 
@@ -80,7 +82,8 @@ def get_request(
             r = requests.get(
                 url,
                 auth=HTTPKerberosAuth(delegate=True),
-                ) if krb else requests.get(url)
+                verify=not no_tls_verify(),
+                ) if krb else requests.get(url, verify=not no_tls_verify())
             if r.status_code in HTTP_STATUS_CODES_OK:
                 response = getattr(r, response_content.value)
                 if callable(response):
@@ -133,7 +136,8 @@ def post_request(
                 url,
                 json=json,
                 auth=HTTPKerberosAuth(delegate=True),
-                ) if krb else requests.post(url, json=json)
+                verify=not no_tls_verify(),
+                ) if krb else requests.post(url, json=json, verify=not no_tls_verify())
             if r.status_code in HTTP_STATUS_CODES_OK:
                 response = getattr(r, response_content.value)
                 if callable(response):
