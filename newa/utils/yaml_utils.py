@@ -8,7 +8,7 @@ import ruamel.yaml
 def yaml_parser() -> ruamel.yaml.YAML:
     """Create standardized YAML parser."""
     # Import here to avoid circular dependency
-    from newa.models.artifacts import ErratumContentType
+    from newa.models.artifacts import ErratumContentType, ErratumType
     from newa.models.base import (
         Arch,
         ErratumCommentTrigger,
@@ -33,6 +33,7 @@ def yaml_parser() -> ruamel.yaml.YAML:
 
     yaml.representer.add_representer(EventType, _represent_enum)
     yaml.representer.add_representer(ErratumContentType, _represent_enum)
+    yaml.representer.add_representer(ErratumType, _represent_enum)
     yaml.representer.add_representer(ErratumCommentTrigger, _represent_enum)
     yaml.representer.add_representer(RoGCommentTrigger, _represent_enum)
     yaml.representer.add_representer(Arch, _represent_enum)
