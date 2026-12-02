@@ -121,6 +121,7 @@ class RoG(Cloneable, Serializable):  # type: ignore[no-untyped-def]
     builds: list[str] = field(factory=list)
     components: list[str] = field(factory=list)
     labels: list[str] = field(factory=list)
+    jira_issues: list[str] = field(factory=list)
 
     @property
     def mr_number(self) -> str:

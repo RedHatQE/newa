@@ -21,6 +21,15 @@ if TYPE_CHECKING:
 
 logger = logging.getLogger(__name__)
 
+# RHEL Jira issue key, e.g. RHEL-136096
+JIRA_ISSUE_RE = re.compile(r'\b(RHEL-[1-9][0-9]*)\b')
+# A trailer line referencing fixed issues, e.g. "Resolves: RHEL-136096, ...".
+# The trailer may be decorated with markdown (bullets, bold, quotes,
+# indentation, ...) on either side of the trailer word, the decoration
+# is not part of the match.
+RESOLVES_RE = re.compile(
+    r'(?:^|\W)Resolves\b\W*(.*)$', re.IGNORECASE)
+
 
 def _extract_build(text: str) -> str:
     """Extract a build name from the source side of a 'source -> target' line.
@@ -179,6 +188,53 @@ class RoGTool:
         logging.debug('Promoted builds found on MR %s: %s', gm.web_url, promotions)
         return promotions
 
+    @staticmethod
+    def _jira_keys_from_resolves(text: str) -> list[str]:
+        """Extract RHEL Jira issue keys from "Resolves:" trailer lines.
+
+        Only ``RHEL-<number>`` keys are recognized, and only on lines
+        containing the "Resolves:" trailer (possibly decorated with
+        markdown such as bullets, bold or quotes), so that issue-like
+        tokens appearing elsewhere in the text (e.g. CVE identifiers in
+        prose) are not mistaken for Jira issues. A single line may
+        reference multiple issues.
+        """
+        keys: list[str] = []
+        for line in (text or '').splitlines():
+            match = RESOLVES_RE.search(line)
+            if not match:
+                continue
+            keys.extend(JIRA_ISSUE_RE.findall(match.group(1)))
+        return keys
+
+    def get_mr_jira_issues(
+            self, gm: 'gitlab.v4.objects.ProjectMergeRequest') -> list[str]:
+        """Collect Jira issues fixed by a merge request.
+
+        Issues are parsed from "Resolves:" trailer lines in the MR
+        description and in the descriptions of the MR's commits. The
+        resulting list is deduplicated while preserving the order in
+        which the issues were found.
+        """
+        issues: list[str] = []
+        issues.extend(self._jira_keys_from_resolves(
+            getattr(gm, 'description', '') or ''))
+        try:
+            commits = list(gm.commits(get_all=True))
+        except Exception as error:
+            # commit data is an optional enhancement, do not let a transient
+            # failure to list MR commits abort event processing
+            logging.warning(
+                'Failed to list commits of MR %s (%s), ignoring Jira issues '
+                'referenced in commit descriptions', gm.web_url, error)
+            commits = []
+        for commit in commits:
+            message = getattr(commit, 'message', None) \
+                or getattr(commit, 'title', '') or ''
+            issues.extend(self._jira_keys_from_resolves(message))
+        # deduplicate, preserving the order of first appearance
+        return list(dict.fromkeys(issues))
+
     def get_mr(self, url: str) -> RoG:
         (project, number) = self.parse_mr_project_and_number(url)
         # get project object
@@ -285,6 +341,9 @@ class RoGTool:
         nvr = NVRParser(build)
         builds = [build]
         components = [nvr.name]
+        # Jira issues fixed by the MR, parsed from the MR description and
+        # commit descriptions ("Resolves:" trailer lines)
+        jira_issues = self.get_mr_jira_issues(gm)
         # Architectures are returned as built; release-specific filtering
         # (Arch.architectures) needs the Testing Farm compose and is done by
         # the caller once the compose has been derived from the build target.
@@ -297,4 +356,5 @@ class RoGTool:
             archs=archs,
             builds=builds,
             components=components,
-            labels=labels)
+            labels=labels,
+            jira_issues=jira_issues)
