@@ -212,7 +212,6 @@ class ErrataTool:
         releases_json = self.fetch_releases(event.id)
         jira_issues_json = self.fetch_jira_issues(event.id)
         jira_issues = [issue['key'] for issue in jira_issues_json]
-
         # Build a list of candidate errata with their metadata
         candidate_errata = []
 
@@ -269,6 +268,7 @@ class ErrataTool:
                     # on purpose not using event.id since it could look like '2024:0770'
                     id=str(info_json['id']),
                     content_type=candidate['content_type'],
+                    errata_type=info_json["type"],
                     respin_count=int(info_json["respin_count"]),
                     revision=int(info_json["revision"]),
                     summary=info_json["synopsis"],
