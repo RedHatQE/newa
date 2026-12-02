@@ -60,6 +60,12 @@ class TestJiraKeysFromResolves:
 
         assert keys == []
 
+    def test_prose_without_colon_ignored(self):
+        keys = RoGTool._jira_keys_from_resolves(
+            'This change resolves RHEL-136096 and others\n')
+
+        assert keys == []
+
     def test_non_rhel_keys_ignored(self):
         keys = RoGTool._jira_keys_from_resolves('Resolves: RHEL-136096, SECENGSP-42\n')
 

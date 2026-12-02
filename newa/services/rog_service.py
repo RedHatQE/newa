@@ -25,10 +25,11 @@ logger = logging.getLogger(__name__)
 JIRA_ISSUE_RE = re.compile(r'\b(RHEL-[1-9][0-9]*)\b')
 # A trailer line referencing fixed issues, e.g. "Resolves: RHEL-136096, ...".
 # The trailer may be decorated with markdown (bullets, bold, quotes,
-# indentation, ...) on either side of the trailer word, the decoration
-# is not part of the match.
+# indentation, ...) on either side of the colon, the decoration is not
+# part of the match. The colon is required so that the word "Resolves"
+# appearing in prose does not match.
 RESOLVES_RE = re.compile(
-    r'(?:^|\W)Resolves\b\W*(.*)$', re.IGNORECASE)
+    r'(?:^|\W)Resolves\b\W*:\W*(.*)$', re.IGNORECASE)
 
 
 def _extract_build(text: str) -> str:
@@ -220,18 +221,18 @@ class RoGTool:
         issues.extend(self._jira_keys_from_resolves(
             getattr(gm, 'description', '') or ''))
         try:
-            commits = list(gm.commits(get_all=True))
+            # iterate lazily, do not materialize the full commit list
+            commits = gm.commits(get_all=True)
+            for commit in commits:
+                message = getattr(commit, 'message', None) \
+                    or getattr(commit, 'title', '') or ''
+                issues.extend(self._jira_keys_from_resolves(message))
         except Exception as error:
             # commit data is an optional enhancement, do not let a transient
             # failure to list MR commits abort event processing
             logging.warning(
                 'Failed to list commits of MR %s (%s), ignoring Jira issues '
                 'referenced in commit descriptions', gm.web_url, error)
-            commits = []
-        for commit in commits:
-            message = getattr(commit, 'message', None) \
-                or getattr(commit, 'title', '') or ''
-            issues.extend(self._jira_keys_from_resolves(message))
         # deduplicate, preserving the order of first appearance
         return list(dict.fromkeys(issues))
 
