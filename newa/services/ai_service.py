@@ -132,6 +132,13 @@ FORMATTING:
 # fmt: on
 
 
+def _google_auth_request() -> Any:
+    """Build a Google auth transport request honoring NEWA_TLS_NO_VERIFY."""
+    session = requests.Session()
+    session.verify = not no_tls_verify()
+    return Request(session)
+
+
 def is_anthropic_url(api_url: str) -> bool:
     """Check whether the URL points to an Anthropic Messages API endpoint.
 
@@ -198,7 +205,7 @@ class AIService:
             if creds and creds.expired and creds.refresh_token:
                 # Refresh expired token
                 try:
-                    creds.refresh(Request())
+                    creds.refresh(_google_auth_request())
                 except Exception:
                     # Refresh failed, need to re-authenticate
                     creds = None
@@ -269,7 +276,7 @@ class AIService:
 
         if self._credentials and self._credentials.expired:
             try:
-                self._credentials.refresh(Request())
+                self._credentials.refresh(_google_auth_request())
                 return self._credentials
             except Exception:
                 self._credentials = None
@@ -282,7 +289,7 @@ class AIService:
                 scopes=['https://www.googleapis.com/auth/cloud-platform'])
 
         if not creds.valid:
-            creds.refresh(Request())
+            creds.refresh(_google_auth_request())
 
         self._credentials = creds
         return creds
