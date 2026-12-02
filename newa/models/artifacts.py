@@ -30,6 +30,13 @@ class ErratumContentType(Enum):
     MODULE = 'module'
 
 
+class ErratumType(Enum):
+    """Supported erratum types."""
+    RHSA = 'RHSA'
+    RHBA = 'RHBA'
+    RHEA = 'RHEA'
+
+
 @define
 class Compose(Cloneable, Serializable):
     """
@@ -78,6 +85,8 @@ class Erratum(Cloneable, Serializable):  # type: ignore[no-untyped-def]
     id: 'ErratumId' = field()
     content_type: Optional[ErratumContentType] = field(  # type: ignore[var-annotated]
         converter=lambda value: ErratumContentType(value) if value else None)
+    errata_type: Optional[ErratumType] = field(  # type: ignore[var-annotated]
+        converter=lambda value: ErratumType(value) if value else None)
     respin_count: int = field(repr=False)
     summary: str = field(repr=False)
     release: str = field()
