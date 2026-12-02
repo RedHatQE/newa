@@ -13,6 +13,7 @@ except ModuleNotFoundError:
 
 from newa.models.artifacts import ErratumContentType, RoG
 from newa.models.base import Arch
+from newa.utils.helpers import no_tls_verify
 from newa.utils.parsers import NVRParser
 
 if TYPE_CHECKING:
@@ -50,7 +51,8 @@ class RoGTool:
 
     @connection.default
     def connection_factory(self) -> gitlab.Gitlab:
-        return gitlab.Gitlab(self.url, private_token=self.token)
+        return gitlab.Gitlab(self.url, private_token=self.token,
+                             ssl_verify=not no_tls_verify())
 
     def add_comment(self, mr_url: str, comment: str) -> None:
         """Add a private/internal comment to a GitLab merge request.

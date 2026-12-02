@@ -1,6 +1,6 @@
 """Utility functions for newa."""
 
-from newa.utils.helpers import els_release_check, get_url_basename, short_sleep
+from newa.utils.helpers import els_release_check, get_url_basename, no_tls_verify, short_sleep
 from newa.utils.http import ResponseContentType, get_request, post_request
 from newa.utils.parsers import NSVCParser, NVRParser
 from newa.utils.templates import default_template_environment, eval_test, render_template
@@ -15,6 +15,7 @@ __all__ = [
     'eval_test',
     'get_request',
     'get_url_basename',
+    'no_tls_verify',
     'post_request',
     'render_template',
     'short_sleep',

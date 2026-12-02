@@ -9,6 +9,8 @@ from urllib.parse import urlparse
 
 import requests
 
+from newa.utils.helpers import no_tls_verify
+
 try:
     from attrs import define, field
 except ModuleNotFoundError:
@@ -480,7 +482,8 @@ class AIService:
             # to another host would forward the x-api-key header with it.
             allow_redirects = not is_anthropic
             response = requests.post(url_with_key, headers=headers, json=payload, timeout=60,
-                                     allow_redirects=allow_redirects)
+                                     allow_redirects=allow_redirects,
+                                     verify=not no_tls_verify())
             response.raise_for_status()
 
             result = response.json()

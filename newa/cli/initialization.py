@@ -5,6 +5,7 @@ from typing import Any
 import jira
 
 from newa import CLIContext, ErrataTool, ReportPortal
+from newa.utils.helpers import no_tls_verify
 
 
 def initialize_jira_connection(ctx: CLIContext) -> Any:
@@ -15,7 +16,8 @@ def initialize_jira_connection(ctx: CLIContext) -> Any:
     jira_token = ctx.settings.jira_token
     if not jira_token:
         raise Exception('Jira token is not configured!')
-    return jira.JIRA(jira_url, token_auth=jira_token)
+    return jira.JIRA(
+        jira_url, token_auth=jira_token, options={'verify': not no_tls_verify()})
 
 
 def initialize_rp_connection(ctx: CLIContext) -> ReportPortal:
