@@ -330,6 +330,10 @@ class Request(Cloneable, Serializable):
                 'TMT_PLUGIN_REPORT_REPORTPORTAL_LAUNCH': f"{self.reportportal['launch_name']}",
                 'TMT_PLUGIN_REPORT_REPORTPORTAL_SUITE_PER_PLAN': '1',
                 })
+            if no_tls_verify():
+                # propagate the disabled TLS verification to tmt's
+                # reportportal plugin running locally
+                environment['TMT_PLUGIN_REPORT_REPORTPORTAL_SSL_VERIFY'] = 'false'
             desc = (self.reportportal.get("suite_description", None)
                     or self.description)
             if desc:

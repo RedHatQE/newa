@@ -161,6 +161,16 @@ class TestTFCommand:
         env = _assignments(_shell_argv(command), '--tmt-environment')
         assert env.get('TMT_PLUGIN_REPORT_REPORTPORTAL_SSL_VERIFY') == expected
 
+    @pytest.mark.parametrize(('no_verify', 'expected'), [
+        ('', None),
+        ('1', 'false'),
+        ])
+    def test_reportportal_ssl_verify_follows_env_local_tmt(self, monkeypatch, no_verify, expected):
+        monkeypatch.setenv('NEWA_TLS_NO_VERIFY', no_verify)
+        request = _request(reportportal={'launch_name': 'launch'}, how='tmt')
+        _, environment = request.generate_tmt_exec_command(_ctx())
+        assert environment.get('TMT_PLUGIN_REPORT_REPORTPORTAL_SSL_VERIFY') == expected
+
     def test_token_with_quote_is_redacted_from_logged_command(self):
         # the token is shell-quoted twice in the command, which changes how
         # a ' in it is written; redact_secrets() must still hide all of it

@@ -4,6 +4,7 @@ import logging
 import os
 import re
 import shutil
+import ssl
 import sys
 from pathlib import Path
 from re import Pattern
@@ -28,6 +29,7 @@ from newa.cli.filter_helpers import should_filter_by_action_tags
 from newa.cli.metadata import setup_state_metadata
 from newa.cli.tag_filter import TagFilter, parse_tag_filter
 from newa.cli.utils import get_state_dir, initialize_state_dir, record_chained_command
+from newa.utils.helpers import no_tls_verify
 
 if TYPE_CHECKING:
     from newa.models.settings import EventFilter
@@ -376,7 +378,13 @@ def main(click_context: click.Context,
             'mode': 'r:*',
             }
         if re.match('^https?://', extract_state_dir):
-            data = urllib.request.urlopen(extract_state_dir).read()
+            urlopen_kwargs: dict[str, Any] = {}
+            if extract_state_dir.startswith('https://') and no_tls_verify():
+                ssl_context = ssl.create_default_context()
+                ssl_context.check_hostname = False
+                ssl_context.verify_mode = ssl.CERT_NONE
+                urlopen_kwargs['context'] = ssl_context
+            data = urllib.request.urlopen(extract_state_dir, **urlopen_kwargs).read()
             tar_open_kwargs['fileobj'] = io.BytesIO(data)
         else:
             tar_open_kwargs['name'] = Path(extract_state_dir)

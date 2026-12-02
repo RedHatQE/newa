@@ -6,7 +6,8 @@ from newa.utils.helpers import no_tls_verify
 from newa.utils.http import get_request, post_request
 
 
-def test_no_tls_verify_unset():
+def test_no_tls_verify_unset(monkeypatch):
+    monkeypatch.delenv('NEWA_TLS_NO_VERIFY', raising=False)
     assert no_tls_verify() is False
 
 
