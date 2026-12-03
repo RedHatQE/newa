@@ -27,6 +27,7 @@ When porting templates, use this erratum ⇄ RoG equivalence:
 | — (not needed)           | `ROG.build_task_id` (brew task)       |
 | `ERRATUM.release`        | `ROG.build_target` (e.g. `rhel-9.5.0-candidate`) |
 | `ERRATUM.components` / `archs` | `ROG.components` / `ROG.archs` |
+| `ERRATUM.jira_issues`    | `ROG.jira_issues` (`RHEL-*` keys from `Resolves:` lines) |
 | `erratum_comment_triggers` | `rog_comment_triggers` (MR notes)  |
 
 Notes:
@@ -55,7 +56,32 @@ Notes:
   Preferred approach: create a dedicated `mr.yaml` next to the existing
   `errata.yaml`, templated on `ROG.*` (keep the errata file untouched).
   If instead a single file is kept, every summary/description/default
-  that references `ERRATUM.*` needs a per-event split.
+  that references `ERRATUM.*` needs a per-event split:
+  - add `when: EVENT is erratum` to every existing erratum issue (AND it
+    into an existing `when:`, e.g.
+    `'EVENT is erratum and ERRATUM.release is match(...)'`), and
+    `when: EVENT is RoG` to every MR issue;
+  - move `ERRATUM.*` templates out of `defaults:` (typically
+    `assignee: '{{ ERRATUM.people_assigned_to }}'`) into the erratum
+    issues. Defaults apply to every issue, and `ERRATUM` is `None` for a
+    RoG event.
+- **Port `links:`.** An erratum issue usually links the advisory's bugs
+  (`"is related to": "{{ ERRATUM.jira_issues }}"`). Give the MR issue
+  the RoG equivalent, otherwise MR test tasks are not linked to the bug
+  being fixed:
+
+  ```yaml
+  links:
+    "is related to": "{{ ROG.jira_issues | default([]) }}"
+  ```
+
+  `ROG.jira_issues` is parsed from `Resolves:` trailer lines in the MR
+  description and commit messages, and only `RHEL-<number>` keys are
+  picked up. An MR that references its bug any other way gets no links.
+
+  `default([])` keeps the config working with newa versions that predate
+  `ROG.jira_issues`. Without it, the undefined value renders as a link to
+  an issue named `None`.
 - **Update `job_recipe:` URLs after recipe renames** — if recipes are
   renamed from `errata-*.yaml` to `*.yaml` during migration, fix all
   `job_recipe:` references in the issue-config.
@@ -183,6 +209,19 @@ launch names — stays shared.
    (`ERRATUM.release is not match("RHEL-8.*")` ⇄
    `ROG.build_target is not match("rhel-8.*")`).
 
+   For rules that only depend on the RHEL version, the event's compose
+   is a simpler alternative. It is set for both event types (the RoG
+   build target is mapped to a compose at the `event` step), so one rule
+   covers both events:
+   - in a recipe `when:`, use `ORIGINAL.COMPOSE.id`, e.g.
+     `ORIGINAL.COMPOSE.id is not match("RHEL-8.*")`. There `COMPOSE` is
+     the combination's own compose, which is a raw template (or another
+     value) when the combination sets `compose:`;
+   - in an issue-config `when:`, `COMPOSE.id` is the event's compose.
+
+   Keep the per-event split where the compose doesn't carry the
+   information, such as z-stream detection.
+
 ### Nice to have (not required)
 
 - **Neutral `BUILD_DESCRIPTION` env var** so shared fixtures (e.g.
@@ -206,6 +245,17 @@ launch names — stays shared.
 - Per-event test finetuning (e.g. arch restriction in the RoG branch).
 - Pretty ReportPortal descriptions for both event types.
 
+## Image mode
+
+Image-mode recipes need the same treatment as package-mode ones: keep
+`fixtures:` event-agnostic and move `ERRATUM.*` / `ROG.*` into the event
+branches. Settings derived from `COMPOSE.id` (bootc base image, an
+image-mode compose name) already work for both events. If such a
+recipe overrides `compose:`, use `ORIGINAL.COMPOSE.id` in its `when:`
+conditions (see above). If image mode
+should only run for some releases, gate the MR image-mode issue with its
+own `when:` instead of copying the erratum one.
+
 ## Verification
 
 After migrating, trigger a manual RoG run (there is no automated
@@ -225,6 +275,13 @@ newa event --rog-mr <MR URL> jira --issue-config NEWA/issue-config/mr.yaml sched
 - Confirm the errata path still works with the original
   `--erratum` command; the goal is one configuration accepting both
   event types.
+- Don't use `execute --continue` for the first execute of a run. It is
+  meant for resuming, so it skips the "initiated" Jira comment, the
+  initiated transition and the MR note. `--restart-request` and
+  `--restart-result` behave the same way.
+- The MR must have a `build_rpm` job in its pipeline. MRs without one
+  (e.g. changes that didn't trigger a build) fail at the `event` step
+  and can't be used as a trial.
 
 ## References
 
