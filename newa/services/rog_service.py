@@ -92,26 +92,26 @@ class RoGTool:
         gp = self.connection.projects.get(project)
         # git merge request object
         gm = gp.mergerequests.get(number)
-        # get the 2 latest pipelines
-        pipelines = gm.pipelines.list(order_by='id', sort='desc', per_page=2, get_all=False)
-        # for unmerged mr choose the latest (1st) pipeline, otherwise the previous one (2nd one)
-        if len(pipelines) >= 2 and gm.state == 'merged':
-            pipeline = pipelines[1]
-        elif len(pipelines) >= 1 and gm.state != 'merged':
-            pipeline = pipelines[0]
-        else:
+        # get the latest pipelines, newest first
+        pipelines = gm.pipelines.list(order_by='id', sort='desc', per_page=20, get_all=False)
+        # for unmerged mr start with the latest (1st) pipeline,
+        # otherwise with the previous one (2nd one)
+        first = 1 if gm.state == 'merged' else 0
+        candidates = pipelines[first:]
+        if not candidates:
             raise Exception(f'Failed to identify proper pipeline from MR "{url}".')
-        # find the build_rpm job
-        gpi = gp.pipelines.get(pipeline.id)
-        job = None
-        for j in gpi.jobs.list():
-            if j.name == 'build_rpm':
-                job = j
-                break
-        if not job:
-            raise Exception(f'Failed to find pipeline job "build_rpm" in pipeline "{gpi.web_url}"')
-        # return job
-        return gp.jobs.get(job.id)
+        # use the newest pipeline that contains the build_rpm job, newer pipelines
+        # (e.g. merge train ones that failed early) may not have it
+        for pipeline in candidates:
+            gpi = gp.pipelines.get(pipeline.id)
+            for j in gpi.jobs.list(get_all=True):
+                if j.name == 'build_rpm':
+                    return gp.jobs.get(j.id)
+            logging.debug('Pipeline %s of MR %s has no build_rpm job, trying previous one',
+                          gpi.web_url, url)
+        raise Exception(
+            f'Failed to find pipeline job "build_rpm" in the latest {len(candidates)} '
+            f'pipeline(s) of MR "{url}"')
 
     @staticmethod
     def _konflux_arch_skipped(
