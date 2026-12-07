@@ -308,7 +308,13 @@ class RoGTool:
                     logger.debug(f'Konflux task rpmbuild-{r[1]} was skipped')
                 if skipped:
                     continue
-            arch = Arch(arch_name)
+            try:
+                arch = Arch(arch_name)
+            except ValueError:
+                logger.warning(
+                    f'Ignoring unknown architecture "{arch_name}" in "build_rpm" '
+                    f'job "{job.web_url}"')
+                continue
             if arch not in archs:
                 archs.append(arch)
         if not archs:

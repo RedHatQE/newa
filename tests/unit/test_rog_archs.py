@@ -46,6 +46,20 @@ Task info: https://brewweb.engineering.redhat.com/brew/taskinfo?taskID=123456
 123456 build (rhel-9.6.0-candidate, bash.git:0123abcd) completed successfully
 """
 
+# RHEL-7 Brew builds also produce the 32-bit 'ppc' and 's390' multilib arches
+BREW_RHEL7_TRACE = """\
+Submitting build of foo#0123abcd, using target rhel-7.9-z-draft, target label latest
+Created task: 223456
+  223457 buildArch (foo-1.0-1.el7.src.rpm, i686): open (x86-01) -> closed
+  223458 buildArch (foo-1.0-1.el7.src.rpm, ppc): open (ppc-01) -> closed
+  223459 buildArch (foo-1.0-1.el7.src.rpm, ppc64): open (ppc-02) -> closed
+  223460 buildArch (foo-1.0-1.el7.src.rpm, ppc64le): open (ppc-03) -> closed
+  223461 buildArch (foo-1.0-1.el7.src.rpm, s390): open (s390-01) -> closed
+  223462 buildArch (foo-1.0-1.el7.src.rpm, s390x): open (s390-02) -> closed
+  223463 buildArch (foo-1.0-1.el7.src.rpm, x86_64): open (x86-02) -> closed
+223456 build (rhel-7.9-z-draft, foo.git:0123abcd) completed successfully
+"""
+
 
 def _job(trace: str, built: set[str], missing: frozenset[str] = frozenset()) -> mock.Mock:
     """A fake build_rpm job serving the trace and per-arch rpmbuild logs."""
@@ -164,6 +178,30 @@ class TestBrewArchs:
         assert rog.builds == ['bash-5.1.8-9.el9']
         job.artifact.assert_not_called()
 
+    def test_brew_rhel7_trace_with_ppc(self):
+        rog = _get_mr(_job(BREW_RHEL7_TRACE, set()))
+        assert rog.archs == [
+            Arch.I686, Arch.PPC, Arch.PPC64, Arch.PPC64LE,
+            Arch.S390, Arch.S390X, Arch.X86_64]
+        assert rog.build_target == 'rhel-7.9-z-draft'
+        assert rog.build_task_id == '223456'
+        assert rog.builds == ['foo-1.0-1.el7']
+
+    def test_brew_unknown_arch_is_ignored(self, caplog):
+        trace = BREW_TRACE.replace(', i686)', ', mips64el)')
+        with caplog.at_level(logging.WARNING, logger='newa.services.rog_service'):
+            rog = _get_mr(_job(trace, set()))
+        assert rog.archs == [Arch.X86_64, Arch.AARCH64, Arch.S390X, Arch.PPC64LE]
+        assert len(caplog.records) == 1
+        assert 'Ignoring unknown architecture "mips64el"' in caplog.records[0].getMessage()
+
+    def test_brew_only_unknown_archs_raises(self):
+        trace = '\n'.join(
+            line for line in BREW_TRACE.splitlines() if 'buildArch' not in line)
+        trace += '\n  1 buildArch (bash-5.1.8-9.el9.src.rpm, mips64el): open (m-01) -> closed\n'
+        with pytest.raises(Exception, match='Failed to parse architectures'):
+            _get_mr(_job(trace, set()))
+
 
 class TestComposeFiltering:
     """Built archs narrowed for the compose derived from the build target."""
@@ -178,6 +216,11 @@ class TestComposeFiltering:
     def test_rhel6_noarch_build_uses_rhel6_defaults(self):
         archs = Arch.architectures([Arch.NOARCH], compose='RHEL-6-LatestUpdated')
         assert set(archs) == {Arch.X86_64, Arch.S390X, Arch.I386}
+
+    def test_rhel7_brew_build_drops_32bit_archs(self):
+        rog = _get_mr(_job(BREW_RHEL7_TRACE, set()))
+        archs = Arch.architectures(rog.archs, compose='RHEL-7.9-ZStream')
+        assert archs == [Arch.PPC64, Arch.PPC64LE, Arch.S390X, Arch.X86_64]
 
     def test_i686_dropped_without_rhel6(self):
         archs = Arch.architectures([Arch.X86_64, Arch.I686], compose='RHEL-9.6.0-Nightly')
