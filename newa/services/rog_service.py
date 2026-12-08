@@ -292,6 +292,13 @@ class RoGTool:
                 srpm = r[0]
             # replace x86-64 with x86_64
             arch_name = r[1].replace('-', '_')
+            try:
+                arch = Arch(arch_name)
+            except ValueError:
+                logger.warning(
+                    f'Ignoring unknown architecture "{arch_name}" in "build_rpm" '
+                    f'job "{job.web_url}"')
+                continue
             # the Konflux task status table lists every per-arch rpmbuild
             # task as Succeeded, including those skipped for arches not
             # selected for the build; consult the task log to tell them apart
@@ -308,13 +315,6 @@ class RoGTool:
                     logger.debug(f'Konflux task rpmbuild-{r[1]} was skipped')
                 if skipped:
                     continue
-            try:
-                arch = Arch(arch_name)
-            except ValueError:
-                logger.warning(
-                    f'Ignoring unknown architecture "{arch_name}" in "build_rpm" '
-                    f'job "{job.web_url}"')
-                continue
             if arch not in archs:
                 archs.append(arch)
         if not archs:

@@ -160,6 +160,19 @@ class TestKonfluxArchs:
         with pytest.raises(gitlab.exceptions.GitlabGetError):
             _get_mr(job)
 
+    def test_unknown_arch_log_is_not_fetched(self, caplog):
+        i686_row = next(line for line in KONFLUX_TRACE.splitlines()
+                        if line.startswith('rpmbuild-i686 '))
+        unknown_row = i686_row.replace('i686', 'mips64el')
+        trace = KONFLUX_TRACE.replace(i686_row, f'{i686_row}\n{unknown_row}')
+        job = _job(trace, {'x86-64'})
+        with caplog.at_level(logging.WARNING, logger='newa.services.rog_service'):
+            rog = _get_mr(job)
+        assert rog.archs == [Arch.X86_64]
+        fetched = [c.args[0] for c in job.artifact.call_args_list]
+        assert 'build_logs/rpmbuild-mips64el.log' not in fetched
+        assert 'Ignoring unknown architecture "mips64el"' in caplog.text
+
     def test_nothing_built_raises(self):
         with pytest.raises(Exception, match='Failed to parse architectures'):
             _get_mr(_job(KONFLUX_TRACE, set()))
