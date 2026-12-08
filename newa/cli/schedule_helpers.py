@@ -308,6 +308,13 @@ def _process_jira_job(
             f'unsupported architectures.')
         return
 
+    if arch_options and not architectures:
+        ctx.logger.warning(
+            f'Skipping jira job {jira_job.jira.id} - none of the requested '
+            f'architectures ({", ".join(arch_options)}) can be scheduled on '
+            f'compose {compose}.')
+        return
+
     # Prepare initial and CLI configs
     initial_config = _prepare_initial_config(ctx, jira_job, compose)
     cli_config = RawRecipeConfigDimension(
