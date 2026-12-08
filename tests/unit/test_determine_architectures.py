@@ -136,3 +136,18 @@ class TestProcessJiraJobArchSkip:
         assert ctx.logger.info.called
         assert 'unsupported architectures' in str(ctx.logger.info.call_args)
         assert list(tmp_path.glob('*.yaml')) == []
+
+    @pytest.mark.parametrize('arch_options', [['ppc'], ['s390', 'riscv64']])
+    def test_warns_when_requested_archs_unschedulable(self, tmp_path, arch_options):
+        ctx = mock.MagicMock()
+        ctx.state_dirpath = tmp_path
+        jira_job = self._make_jira_job(rog=SimpleNamespace(archs=[Arch.X86_64]))
+
+        _process_jira_job(ctx, jira_job, arch_options=arch_options, fixtures=[],
+                          no_reportportal=True)
+
+        ctx.logger.warning.assert_called_once()
+        message = ctx.logger.warning.call_args.args[0]
+        assert 'none of the requested architectures' in message
+        assert ', '.join(arch_options) in message
+        assert list(tmp_path.glob('*.yaml')) == []
