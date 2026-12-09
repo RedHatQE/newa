@@ -266,12 +266,13 @@ class JiraConnection:
 
         return self._connection
 
-    def ensure_metadata_loaded(self) -> None:
+    def ensure_field_map_loaded(self) -> None:
         """
-        Ensure field mappings and issue link types are loaded.
+        Ensure field mappings are loaded.
 
-        This should be called explicitly when metadata is needed (e.g., during
-        issue-config processing). It only loads the data once.
+        Unlike ensure_metadata_loaded(), this does not need access to issue
+        link types, useful when only field IDs are needed. It only loads the
+        data once.
         """
         # Skip if already loaded
         if self.field_map:
@@ -279,25 +280,48 @@ class JiraConnection:
 
         conn = self.get_connection()
 
-        # Read field map from Jira and store its simplified version
+        # Read field map from Jira and store its simplified version; the map
+        # is built aside and published only once complete, so that a failure
+        # does not leave a partial map which would be taken as loaded
+        field_map: dict[str, JiraField] = {}
         fields = conn.fields()
         for f in fields:
-            self.field_map[f['name']] = JiraField(
+            field_map[f['name']] = JiraField(
                 name=f['name'],
                 id_=f['id'],
                 type_=f['schema']['type'] if 'schema' in f else None,
                 items=f['schema']['items'] if ('schema' in f and 'items' in f['schema']) else None,
                 )
+        self.field_map.update(field_map)
 
-        # Read issue link types
+    def ensure_metadata_loaded(self) -> None:
+        """
+        Ensure field mappings and issue link types are loaded.
+
+        This should be called explicitly when metadata is needed (e.g., during
+        issue-config processing). It only loads the data once.
+        """
+        self.ensure_field_map_loaded()
+
+        # Skip if already loaded; checked separately from the field map so
+        # that a failure to read link types is retried on the next call
+        if self.issue_link_types_map:
+            return
+
+        conn = self.get_connection()
+
+        # Read issue link types; built aside and published only once complete,
+        # like the field map
+        issue_link_types_map: dict[str, JiraIssueLinkType] = {}
         issue_link_types = conn.issue_link_types()
         for link_type in issue_link_types:
-            self.issue_link_types_map[str(link_type.inward)] = JiraIssueLinkType(
+            issue_link_types_map[str(link_type.inward)] = JiraIssueLinkType(
                 name=link_type.name, inward=True,
                 )
-            self.issue_link_types_map[str(link_type.outward)] = JiraIssueLinkType(
+            issue_link_types_map[str(link_type.outward)] = JiraIssueLinkType(
                 name=link_type.name, inward=False,
                 )
+        self.issue_link_types_map.update(issue_link_types_map)
 
     def ensure_sprint_cache_loaded(self, board: Optional[Union[str, int]]) -> None:
         """

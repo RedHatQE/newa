@@ -122,6 +122,11 @@ class RoG(Cloneable, Serializable):  # type: ignore[no-untyped-def]
     components: list[str] = field(factory=list)
     labels: list[str] = field(factory=list)
     jira_issues: list[str] = field(factory=list)
+    # email of the QA contact most frequently set on the Jira issues fixed
+    # by the merge request, to be used e.g. as the assignee of created issues;
+    # empty (not None) when unknown, so that "{{ ROG.qa_contact }}" renders
+    # as an empty string rather than "None" in templates
+    qa_contact: str = field(default='')
 
     @property
     def mr_number(self) -> str:

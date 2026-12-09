@@ -583,6 +583,7 @@ Each record represents a single Jira issue that will be processed by NEWA.
 The following options are available:
  - `summary`: Jira issue summary to use
  - `description`: Jira issue description to use
+ - `assignee`: Email address of the user the issue should be assigned to. Can be a plain address or a Jinja2 template, e.g. `'{{ ERRATUM.people_assigned_to }}'`. For RoG merge-request events, `ROG.qa_contact` provides the email of the QA contact set on most of the `RHEL-*` Jira issues fixed by the merge request (parsed from `Resolves:` lines in the MR description and in its commit descriptions; at most the first 50 issues are considered), which is a good default assignee for the tester of those issues. It is an empty string when the merge request fixes no Jira issues, none of them has a QA contact set, or Jira is not configured, so `assignee: '{{ ROG.qa_contact }}'` leaves the issue unassigned in that case.
  - `type`: Jira issue type, could be `epic`, `task`, `sub-task`
  - `id`: unique identifier within the scope of issue-config file, it is used to identify this specific config item.
  - `parent_id`: refers to item `id` which should become a parent Jira issue of this issue.
