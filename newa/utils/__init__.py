@@ -1,12 +1,13 @@
 """Utility functions for newa."""
 
 from newa.utils.helpers import els_release_check, get_url_basename, no_tls_verify, short_sleep
-from newa.utils.http import ResponseContentType, get_request, post_request
+from newa.utils.http import REQUEST_TIMEOUT, ResponseContentType, get_request, post_request
 from newa.utils.parsers import NSVCParser, NVRParser
 from newa.utils.templates import default_template_environment, eval_test, render_template
 from newa.utils.yaml_utils import yaml_parser
 
 __all__ = [
+    'REQUEST_TIMEOUT',
     'NSVCParser',
     'NVRParser',
     'ResponseContentType',

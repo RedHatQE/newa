@@ -18,6 +18,10 @@ if TYPE_CHECKING:
 
 HTTP_STATUS_CODES_OK = [200, 201]
 
+# Timeout (in seconds) for connection and read phases of HTTP requests.
+# Without it, requests to unreachable or black-holed hosts would block forever.
+REQUEST_TIMEOUT = 30
+
 
 class ResponseContentType(Enum):
     TEXT = 'text'
@@ -83,7 +87,9 @@ def get_request(
                 url,
                 auth=HTTPKerberosAuth(delegate=True),
                 verify=not no_tls_verify(),
-                ) if krb else requests.get(url, verify=not no_tls_verify())
+                timeout=REQUEST_TIMEOUT,
+                ) if krb else requests.get(
+                    url, verify=not no_tls_verify(), timeout=REQUEST_TIMEOUT)
             if r.status_code in HTTP_STATUS_CODES_OK:
                 response = getattr(r, response_content.value)
                 if callable(response):
@@ -137,7 +143,9 @@ def post_request(
                 json=json,
                 auth=HTTPKerberosAuth(delegate=True),
                 verify=not no_tls_verify(),
-                ) if krb else requests.post(url, json=json, verify=not no_tls_verify())
+                timeout=REQUEST_TIMEOUT,
+                ) if krb else requests.post(
+                    url, json=json, verify=not no_tls_verify(), timeout=REQUEST_TIMEOUT)
             if r.status_code in HTTP_STATUS_CODES_OK:
                 response = getattr(r, response_content.value)
                 if callable(response):
