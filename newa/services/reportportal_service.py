@@ -12,6 +12,7 @@ except ModuleNotFoundError:
     from attr import define
 
 from newa.utils.helpers import no_tls_verify
+from newa.utils.http import REQUEST_TIMEOUT
 
 if TYPE_CHECKING:
     import logging
@@ -129,7 +130,8 @@ class ReportPortal:
         url = urllib.parse.urljoin(
             self.url, "/api/users")
         headers = {"Authorization": f"bearer {self.token}", "Content-Type": "application/json"}
-        req = requests.get(url, headers=headers, verify=not no_tls_verify())
+        req = requests.get(
+            url, headers=headers, verify=not no_tls_verify(), timeout=REQUEST_TIMEOUT)
         if req.status_code in HTTP_STATUS_CODES_OK:
             return req.json()
         raise ReportPortalError(req.status_code, url, req.text)
@@ -176,7 +178,8 @@ class ReportPortal:
         url = urllib.parse.urljoin(
             self.url, f'/api/v{version}/{Q(self.project)}/{Q(path.lstrip("/"))}')
         headers = {"Authorization": f"bearer {self.token}", "Content-Type": "application/json"}
-        req = requests.put(url, headers=headers, json=json, verify=not no_tls_verify())
+        req = requests.put(
+            url, headers=headers, json=json, verify=not no_tls_verify(), timeout=REQUEST_TIMEOUT)
         if req.status_code in HTTP_STATUS_CODES_OK:
             return req.json()
         raise ReportPortalError(req.status_code, url, req.text)
@@ -190,7 +193,8 @@ class ReportPortal:
             self.url,
             f'/api/v{version}/{Q(self.project)}/{Q(path.lstrip("/"))}')
         headers = {"Authorization": f"bearer {self.token}", "Content-Type": "application/json"}
-        req = requests.post(url, headers=headers, json=json, verify=not no_tls_verify())
+        req = requests.post(
+            url, headers=headers, json=json, verify=not no_tls_verify(), timeout=REQUEST_TIMEOUT)
         if req.status_code in HTTP_STATUS_CODES_OK:
             return req.json()
         raise ReportPortalError(req.status_code, url, req.text)
@@ -203,7 +207,8 @@ class ReportPortal:
             self.url,
             f'/api/v{version}/{Q(self.project)}/{Q(path.lstrip("/"))}')
         headers = {"Authorization": f"bearer {self.token}", "Content-Type": "application/json"}
-        req = requests.delete(url, headers=headers, verify=not no_tls_verify())
+        req = requests.delete(
+            url, headers=headers, verify=not no_tls_verify(), timeout=REQUEST_TIMEOUT)
         return req.status_code in HTTP_STATUS_CODES_OK
 
     def remove_test_suite_by_tag(self,
