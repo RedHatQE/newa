@@ -39,7 +39,10 @@ def test_get_request_timeout(get: Any) -> None:
 
     get_request(url='http://example.com', response_content=ResponseContentType.JSON)
 
-    assert get.call_args.kwargs['timeout'] == REQUEST_TIMEOUT
+    # a literal value, not the REQUEST_TIMEOUT constant: the test must fail
+    # if the timeout is ever removed or set to None
+    assert get.call_args.kwargs['timeout'] == 30
+    assert REQUEST_TIMEOUT == 30
 
 
 @patch('newa.utils.http.requests.post')
@@ -51,7 +54,7 @@ def test_post_request_timeout(post: Any) -> None:
     post_request(
         url='http://example.com', json=payload, response_content=ResponseContentType.JSON)
 
-    assert post.call_args.kwargs['timeout'] == REQUEST_TIMEOUT
+    assert post.call_args.kwargs['timeout'] == 30
 
 
 @patch('newa.utils.http.time.sleep')
@@ -99,4 +102,15 @@ def test_reportportal_put_request_timeout(put: Any) -> None:
     rp = ReportPortal(url='http://example.com', token='token', project='project')
     rp.put_request('/launch/uuid/finish', json={})
 
-    assert put.call_args.kwargs['timeout'] == REQUEST_TIMEOUT
+    assert put.call_args.kwargs['timeout'] == 30
+
+
+@patch('newa.services.reportportal_service.requests.get')
+def test_reportportal_get_request_timeout(get: Any) -> None:
+    """ReportPortal GET requests must use a timeout as well."""
+    get.return_value = create_response()
+
+    rp = ReportPortal(url='http://example.com', token='token', project='project')
+    rp.get_request('/launch/uuid/abc')
+
+    assert get.call_args.kwargs['timeout'] == 30

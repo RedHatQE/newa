@@ -165,7 +165,8 @@ class ReportPortal:
         if params:
             url = f'{url}?{urllib.parse.urlencode(params)}'
         headers = {"Authorization": f"bearer {self.token}", "Content-Type": "application/json"}
-        req = requests.get(url, headers=headers, verify=not no_tls_verify())
+        req = requests.get(
+            url, headers=headers, verify=not no_tls_verify(), timeout=REQUEST_TIMEOUT)
         if req.status_code in HTTP_STATUS_CODES_OK:
             return req.json()
         raise ReportPortalError(req.status_code, url, req.text)
