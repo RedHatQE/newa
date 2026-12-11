@@ -2024,6 +2024,7 @@ Using --state-dir=/var/tmp/newa/run-XX
 ======================================================================
 NEWA Configuration Validation
 ======================================================================
+Configuration file: /home/user/.newa
 
 Testing Errata Tool... ✓ OK  (URL from config file [erratatool] url)
 Testing Jira...        ✓ OK  (token from config file [jira] token; email not configured)

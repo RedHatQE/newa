@@ -357,6 +357,7 @@ def main(click_context: click.Context,
     if debug:
         ctx.logger.setLevel(logging.DEBUG)
 
+    ctx.logger.debug(f'Using configuration file: {ctx.settings.describe_config_file()}')
     ctx.logger.info(f'Using --state-dir={ctx.state_dirpath}')
     ctx.logger.debug(f'prev_state_dirpath={ctx.prev_state_dirpath}')
 

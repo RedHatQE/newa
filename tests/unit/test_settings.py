@@ -71,3 +71,55 @@ def test_default_section_inheritance_source(
 def test_describe_source_unknown_path_defaults() -> None:
     # A directly-constructed Settings has no recorded provenance.
     assert Settings().describe_source("testingfarm/token") == "built-in default"
+
+
+def test_config_file_is_recorded(config_file: Path) -> None:
+    settings = Settings.load(config_file)
+    assert settings.config_file == config_file
+    assert settings.config_file_loaded
+    assert settings.describe_config_file() == str(config_file)
+
+
+def test_missing_config_file_is_reported(tmp_path: Path) -> None:
+    missing = tmp_path / "missing.conf"
+    settings = Settings.load(missing)
+    assert settings.config_file == missing
+    assert not settings.config_file_loaded
+    assert settings.describe_config_file() == f"{missing} (not found, ignored)"
+
+
+def test_settings_without_config_file() -> None:
+    assert Settings().describe_config_file() == "none"
+
+
+def test_config_file_status_is_recorded_at_load_time(tmp_path: Path) -> None:
+    # A file created after loading must not change the reported status.
+    missing = tmp_path / "late.conf"
+    settings = Settings.load(missing)
+    missing.write_text(CONFIG)
+    assert settings.describe_config_file() == f"{missing} (not found, ignored)"
+
+
+def test_unreadable_config_file_is_reported(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    path = tmp_path / "unreadable.conf"
+    path.write_text(CONFIG)
+    # Simulate an unreadable file without relying on permissions (tests may run as root).
+    monkeypatch.setattr("configparser.ConfigParser.read", lambda self, *a, **kw: [])
+    settings = Settings.load(path)
+    assert settings.describe_config_file() == f"{path} (not readable, ignored)"
+
+
+def test_inaccessible_config_file_is_reported_not_readable(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    # A non-searchable parent directory makes stat() raise PermissionError,
+    # which must be reported rather than propagated.
+    path = tmp_path / "locked" / "newa.conf"
+
+    def _raise(self: Path, *args: object, **kwargs: object) -> None:
+        raise PermissionError(13, "Permission denied", str(self))
+
+    monkeypatch.setattr("configparser.ConfigParser.read", lambda self, *a, **kw: [])
+    monkeypatch.setattr(Path, "stat", _raise)
+    settings = Settings.load(path)
+    assert settings.describe_config_file() == f"{path} (not readable, ignored)"

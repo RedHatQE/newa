@@ -64,3 +64,12 @@ def test_skip_all_integrations_errors(monkeypatch):
     assert "nothing to validate" in result.output
     for stub in stubs.values():
         assert not stub.called
+
+
+def test_prints_configuration_file(monkeypatch):
+    _patch_tests(monkeypatch)
+    obj = mock.MagicMock()
+    obj.settings.describe_config_file.return_value = "/home/user/.newa"
+    result = CliRunner().invoke(validate_auth_cmd.cmd_validate_auth, [], obj=obj)
+    assert result.exit_code == 0
+    assert "Configuration file: /home/user/.newa\n" in result.output
