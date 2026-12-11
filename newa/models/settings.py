@@ -79,6 +79,11 @@ class Settings:  # type: ignore[no-untyped-def]
     # Provenance of each loaded value, keyed by config path (e.g. 'testingfarm/token').
     # Populated by Settings.load(); empty when Settings is constructed directly.
     value_sources: dict[str, str] = field(factory=dict)
+    # Configuration file passed to Settings.load(), whether it was actually read
+    # and, if not, why ('not found' or 'not readable') as observed during loading.
+    config_file: Optional[Path] = None
+    config_file_loaded: bool = False
+    config_file_error: str = ''
 
     def get(self, key: str, default: str = '') -> str:
         return str(getattr(self, key, default))
@@ -93,10 +98,35 @@ class Settings:  # type: ignore[no-untyped-def]
         """
         return self.value_sources.get(path, 'built-in default')
 
+    def describe_config_file(self) -> str:
+        """Human-readable description of the configuration file in use."""
+        if self.config_file is None:
+            return 'none'
+        if self.config_file_loaded:
+            return str(self.config_file)
+        return f'{self.config_file} ({self.config_file_error or "not found"}, ignored)'
+
+    @staticmethod
+    def _config_file_error(config_file: Path) -> str:
+        """Explain why ConfigParser could not read ``config_file``.
+
+        Uses ``stat()`` rather than ``Path.exists()``, which raises
+        ``PermissionError`` on Python < 3.12 when a parent directory is not
+        searchable; such a path is reported as not readable instead.
+        """
+        try:
+            config_file.stat()
+        except (FileNotFoundError, NotADirectoryError):
+            return 'not found'
+        except OSError:
+            return 'not readable'
+        return 'not readable'
+
     @classmethod
     def load(cls: type[SettingsT], config_file: Path) -> 'Settings':
         cp = ConfigParser()
-        cp.read(config_file)
+        config_file_loaded = bool(cp.read(config_file))
+        config_file_error = '' if config_file_loaded else cls._config_file_error(config_file)
 
         # Records where each value was resolved from, keyed by config path.
         value_sources: dict[str, str] = {}
@@ -245,6 +275,9 @@ class Settings:  # type: ignore[no-untyped-def]
                 'ai/oauth2_token_file',
                 'NEWA_AI_OAUTH2_TOKEN_FILE'),
             value_sources=value_sources,
+            config_file=config_file,
+            config_file_loaded=config_file_loaded,
+            config_file_error=config_file_error,
             )
 
 

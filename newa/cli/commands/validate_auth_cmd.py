@@ -174,6 +174,7 @@ def cmd_validate_auth(
     click.echo("=" * 70)
     click.echo("NEWA Configuration Validation")
     click.echo("=" * 70)
+    click.echo(f"Configuration file: {ctx.settings.describe_config_file()}")
     click.echo()
 
     results: dict[str, tuple[bool, str]] = {}
