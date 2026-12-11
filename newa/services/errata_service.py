@@ -268,7 +268,7 @@ class ErrataTool:
                     # on purpose not using event.id since it could look like '2024:0770'
                     id=str(info_json['id']),
                     content_type=candidate['content_type'],
-                    errata_type=info_json["type"],
+                    errata_type=info_json.get("type"),
                     respin_count=int(info_json["respin_count"]),
                     revision=int(info_json["revision"]),
                     summary=info_json["synopsis"],

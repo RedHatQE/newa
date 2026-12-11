@@ -20,6 +20,7 @@ from newa.models import (
     Erratum,
     ErratumCommentTrigger,
     ErratumContentType,
+    ErratumType,
     Event,
     EventJob,
     EventType,
@@ -108,6 +109,7 @@ __all__ = [
     'Erratum',
     'ErratumCommentTrigger',
     'ErratumContentType',
+    'ErratumType',
     # Models - events
     'Event',
     'EventJob',

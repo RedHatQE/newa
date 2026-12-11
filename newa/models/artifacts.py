@@ -85,12 +85,13 @@ class Erratum(Cloneable, Serializable):  # type: ignore[no-untyped-def]
     id: 'ErratumId' = field()
     content_type: Optional[ErratumContentType] = field(  # type: ignore[var-annotated]
         converter=lambda value: ErratumContentType(value) if value else None)
-    errata_type: Optional[ErratumType] = field(  # type: ignore[var-annotated]
-        converter=lambda value: ErratumType(value) if value else None)
     respin_count: int = field(repr=False)
     summary: str = field(repr=False)
     release: str = field()
     url: str = field()
+    # optional to keep loading event files saved before this field existed
+    errata_type: Optional[ErratumType] = field(  # type: ignore[var-annotated]
+        default=None, converter=lambda value: ErratumType(value) if value else None)
     archs: list[Arch] = field(factory=list,  # type: ignore[var-annotated]
                               converter=lambda arch_list: [
                                   (a if isinstance(a, Arch) else Arch(a))

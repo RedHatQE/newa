@@ -5,6 +5,7 @@ from newa.models.artifacts import (
     Compose,
     Erratum,
     ErratumContentType,
+    ErratumType,
     JiraIssue,
     RoG,
     )
@@ -75,6 +76,7 @@ __all__ = [
     'Erratum',
     'ErratumCommentTrigger',
     'ErratumContentType',
+    'ErratumType',
     'Event',
     'EventJob',
     'EventType',
