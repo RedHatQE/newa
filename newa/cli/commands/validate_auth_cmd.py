@@ -1,5 +1,8 @@
 """Validate-auth command for NEWA CLI."""
 
+import os
+import stat
+from pathlib import Path
 from typing import Callable, Optional
 
 import click
@@ -11,6 +14,23 @@ from newa.cli.initialization import (
     initialize_rp_connection,
     )
 from newa.utils.helpers import no_tls_verify
+
+
+def _check_config_permissions(config_file: Path) -> tuple[bool, str]:
+    """Check the current file's owner and mode, not its effective accessibility."""
+    try:
+        file_stat = config_file.stat()
+    except OSError as exc:
+        return False, f"could not check permissions: {exc.strerror}"
+
+    mode = stat.S_IMODE(file_stat.st_mode)
+    if file_stat.st_uid != os.getuid():
+        return False, f"owned by uid {file_stat.st_uid}, not the current user"
+    if mode & (stat.S_IWGRP | stat.S_IWOTH):
+        return False, f"mode {mode:04o} permits group/other write; consider chmod 600"
+    if mode & (stat.S_IRGRP | stat.S_IROTH):
+        return False, f"mode {mode:04o} permits group/other read; consider chmod 600"
+    return True, f"mode {mode:04o} has no group/other read or write bits"
 
 
 def _describe_source(ctx: CLIContext, path: str, kind: str, present: bool) -> str:
@@ -175,6 +195,13 @@ def cmd_validate_auth(
     click.echo("NEWA Configuration Validation")
     click.echo("=" * 70)
     click.echo(f"Configuration file: {ctx.settings.describe_config_file()}")
+    if ctx.settings.config_file and ctx.settings.config_file_loaded:
+        ok, message = _check_config_permissions(ctx.settings.config_file)
+        if ok:
+            click.echo(f"Configuration file permissions:   {click.style('✓ OK', fg='green')}")
+        else:
+            status = click.style("⚠ WARN", fg="yellow")
+            click.echo(f"Configuration file permissions:   {status}  {message}")
     click.echo()
 
     results: dict[str, tuple[bool, str]] = {}

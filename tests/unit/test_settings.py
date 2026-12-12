@@ -105,7 +105,11 @@ def test_unreadable_config_file_is_reported(
     path = tmp_path / "unreadable.conf"
     path.write_text(CONFIG)
     # Simulate an unreadable file without relying on permissions (tests may run as root).
-    monkeypatch.setattr("configparser.ConfigParser.read", lambda self, *a, **kw: [])
+
+    def _raise_open(*args: object, **kwargs: object) -> None:
+        raise PermissionError(13, "Permission denied", str(path))
+
+    monkeypatch.setattr("builtins.open", _raise_open)
     settings = Settings.load(path)
     assert settings.describe_config_file() == f"{path} (not readable, ignored)"
 
@@ -116,10 +120,10 @@ def test_inaccessible_config_file_is_reported_not_readable(
     # which must be reported rather than propagated.
     path = tmp_path / "locked" / "newa.conf"
 
-    def _raise(self: Path, *args: object, **kwargs: object) -> None:
-        raise PermissionError(13, "Permission denied", str(self))
+    def _raise(*args: object, **kwargs: object) -> None:
+        raise PermissionError(13, "Permission denied", str(path))
 
-    monkeypatch.setattr("configparser.ConfigParser.read", lambda self, *a, **kw: [])
+    monkeypatch.setattr("builtins.open", _raise)
     monkeypatch.setattr(Path, "stat", _raise)
     settings = Settings.load(path)
     assert settings.describe_config_file() == f"{path} (not readable, ignored)"
