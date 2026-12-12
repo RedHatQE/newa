@@ -2033,6 +2033,10 @@ and authentication issues.
 
 The command uses existing NEWA connection infrastructure for Errata Tool, Jira,
 ReportPortal, and RoG. It calls the Testing Farm API to verify the token.
+Before checking services, it displays the selected configuration file
+(`~/.newa`, or the file specified by `--conf-file`) and checks its owner and
+mode bits. Warnings do not change the file or exit status. Directory
+permissions, ACLs, and SELinux can affect access and are not checked.
 
 It tests:
 
@@ -2050,6 +2054,7 @@ Using --state-dir=/var/tmp/newa/run-XX
 NEWA Configuration Validation
 ======================================================================
 Configuration file: /home/user/.newa
+Configuration file permissions:   ✓ OK
 
 Testing Errata Tool... ✓ OK  (URL from config file [erratatool] url)
 Testing Jira...        ✓ OK  (token from config file [jira] token; email not configured)
@@ -2072,6 +2077,12 @@ Failed services:
   • RoG (GitLab): Token not configured (optional) [token not configured]
 
 Error: Configuration validation failed
+```
+
+If the selected config file has group or other read bits, NEWA displays this
+warning before the service checks:
+```
+Configuration file permissions:   ⚠ WARN  mode 0644 permits group/other read; consider chmod 600
 ```
 
 Each result is annotated with where its credential (or URL) was resolved from —
