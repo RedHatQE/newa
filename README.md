@@ -142,6 +142,31 @@ NEWA_AI_API_MODEL
 NEWA_AI_SYSTEM_PROMPT
 ```
 
+**RoG Note: If you are using a Fine-grained token for GitLab, you need to set the following permissions:**
+
+```
+Group and project access:
+  Group and project access:
+    redhat/rhel
+    redhat/centos-stream
+  Group and project permissions (14):
+    CI/CD:
+      - Job Artifact: Read
+      - Job: Read
+      - Pipeline: Read
+    Project Planning:
+      - Work Item: Read, Update, Create
+    Projects:
+      - Project: Read
+    Note:
+      - Saved Reply: Create, Read, Update
+    Repository:
+      - Branch: Read
+      - Repository: Read
+      - Merge Request: Update, Read
+```
+
+
 **Jira Server vs Jira Cloud:**
 
 NEWA automatically detects whether you're using Jira Server or Jira Cloud based on the URL and uses API v2 for both:
