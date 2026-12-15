@@ -329,6 +329,17 @@ class RoGTool:
         else:
             # parse NVR and component from SRPM
             build = srpm.replace('.src.rpm', '')
+            # a Brew draft build has a ',draft_N' suffix which the SRPM
+            # filename does not carry; the real build name is mentioned
+            # by the pipeline once the build is tagged, e.g.
+            # 'libreswan-4.12-2.el8_10.8,draft_4182873: COMPLETE'
+            drafts = re.findall(re.escape(build) + r',draft_[0-9]+', log)
+            if drafts:
+                if len(set(drafts)) > 1:
+                    logger.warning(
+                        f'Multiple draft builds of "{build}" mentioned in '
+                        f'"build_rpm" job "{job.web_url}", using "{drafts[-1]}"')
+                build = drafts[-1]
         if not build:
             raise Exception(
                 f'Failed to parse build NVR from "build_rpm" job "{job.web_url}"')
