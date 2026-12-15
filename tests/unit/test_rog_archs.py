@@ -226,18 +226,18 @@ class TestBrewArchs:
         rog = _get_mr(_job(trace, set()))
         assert rog.builds == ['bash-5.1.8-9.el9,draft_4170018']
 
-    def test_brew_draft_build_last_mention_wins(self, caplog):
-        # an earlier draft build of the same NVR may be listed as well,
-        # the last mention (the tag check of the current build) is used
+    def test_brew_historical_draft_mention_is_ignored(self):
+        # a historical draft build of the same NVR mentioned elsewhere in
+        # the log (e.g. a side-tag inventory) must not be mistaken for
+        # the current build; only the gate tag check line
+        # ('<nvr>,draft_N: COMPLETE') identifies the current build
         trace = BREW_TRACE.replace(
             'completed successfully\n',
             'completed successfully\n'
-            'bash-5.1.8-9.el9,draft_4170001: COMPLETE\n'
-            'bash-5.1.8-9.el9,draft_4170018: COMPLETE\n')
-        with caplog.at_level(logging.WARNING, logger='newa.services.rog_service'):
-            rog = _get_mr(_job(trace, set()))
-        assert rog.builds == ['bash-5.1.8-9.el9,draft_4170018']
-        assert 'Multiple draft builds' in caplog.text
+            'Side-tag builds:\n'
+            'bash-5.1.8-9.el9,draft_4170001\n')
+        rog = _get_mr(_job(trace, set()))
+        assert rog.builds == ['bash-5.1.8-9.el9']
 
     def test_brew_non_draft_build_keeps_srpm_name(self):
         # no ',draft_N' suffix in the log: a regular (non-draft) build,

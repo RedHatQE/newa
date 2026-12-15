@@ -31,11 +31,14 @@ When porting templates, use this erratum ⇄ RoG equivalence:
 | `erratum_comment_triggers` | `rog_comment_triggers` (MR notes)  |
 
 Notes:
-- `ROG.builds` is not an installable NVR. It is the draft build
-  name (`foo-1.0-1.el7,draft_4175632`) for both Brew- and
-  Konflux-built MRs; once the MR is merged and the build is promoted,
-  the `,draft_N` suffix is dropped. Use `ROG.builds` in summaries and
-  descriptions, and install by `ROG.build_task_id`.
+- `ROG.builds` is not an installable NVR. When draft builds are
+  enabled (the default), it is the draft build name
+  (`foo-1.0-1.el7,draft_4175632`) for both Brew- and Konflux-built
+  MRs; once the MR is merged and the build is promoted, the `,draft_N`
+  suffix is dropped. When draft builds are disabled
+  (`feature::draft-builds::disabled` label), it is the regular build
+  name. Use `ROG.builds` in summaries and descriptions, and install by
+  `ROG.build_task_id`.
 - The compose is derived from `ROG.build_target` via the same
   `--compose-mapping` used for errata releases.
 - The `newa_id` includes the build task ID — a new push to the MR
