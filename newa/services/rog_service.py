@@ -71,9 +71,7 @@ class RoGTool:
             mr_url: The URL of the merge request
             comment: The comment text to add
         """
-        (project, number) = self.parse_mr_project_and_number(mr_url)
-        gp = self.connection.projects.get(project)
-        gm = gp.mergerequests.get(number)
+        _, gm = self.get_project_and_mr(mr_url)
         gm.notes.create({'body': comment, 'internal': True})
 
     def parse_mr_project_and_number(self, url: str) -> tuple[str, str]:
@@ -86,32 +84,96 @@ class RoGTool:
         number = r.group(2)
         return (project, number)
 
-    def get_mr_build_rpm_pipeline_job(self, url: str) -> 'gitlab.v4.objects.ProjectJob':
+    def get_project_and_mr(self, url: str) -> tuple[
+            'gitlab.v4.objects.Project', 'gitlab.v4.objects.ProjectMergeRequest']:
+        """Return GitLab project and merge request objects for a merge request URL."""
         (project, number) = self.parse_mr_project_and_number(url)
-        # get project object
-        gp = self.connection.projects.get(project)
-        # git merge request object
-        gm = gp.mergerequests.get(number)
-        # get the 2 latest pipelines
-        pipelines = gm.pipelines.list(order_by='id', sort='desc', per_page=2, get_all=False)
-        # for unmerged mr choose the latest (1st) pipeline, otherwise the previous one (2nd one)
-        if len(pipelines) >= 2 and gm.state == 'merged':
-            pipeline = pipelines[1]
-        elif len(pipelines) >= 1 and gm.state != 'merged':
-            pipeline = pipelines[0]
-        else:
-            raise Exception(f'Failed to identify proper pipeline from MR "{url}".')
-        # find the build_rpm job
-        gpi = gp.pipelines.get(pipeline.id)
-        job = None
-        for j in gpi.jobs.list():
-            if j.name == 'build_rpm':
-                job = j
-                break
-        if not job:
-            raise Exception(f'Failed to find pipeline job "build_rpm" in pipeline "{gpi.web_url}"')
-        # return job
-        return gp.jobs.get(job.id)
+        try:
+            gp = self.connection.projects.get(project)
+        except gitlab.exceptions.GitlabGetError as e:
+            if e.response_code == 404:
+                raise Exception(f'Failed to find project "{project}" of MR "{url}"') from e
+            raise
+        try:
+            gm = gp.mergerequests.get(number)
+        except gitlab.exceptions.GitlabGetError as e:
+            if e.response_code == 404:
+                raise Exception(f'Failed to find merge request "{url}"') from e
+            raise
+        return (gp, gm)
+
+    @staticmethod
+    def _pipeline_builds_revision(
+            gp: 'gitlab.v4.objects.Project',
+            pipeline: 'gitlab.v4.objects.ProjectMergeRequestPipeline',
+            sha: str) -> bool:
+        """Tell whether a merge request pipeline was run for the given source revision.
+
+        Head (detached) and merge train pipelines report the source revision
+        itself. Merged results pipelines run on a temporary merge commit whose
+        parents are the target branch and the source revision.
+        """
+        if pipeline.sha == sha:
+            return True
+        try:
+            commit = gp.commits.get(pipeline.sha)
+        except gitlab.exceptions.GitlabGetError as e:
+            if e.response_code == 404:
+                return False
+            raise
+        return sha in (commit.parent_ids or [])
+
+    def get_mr_build_rpm_pipeline_job(self, url: str) -> 'gitlab.v4.objects.ProjectJob':
+        """Return the build_rpm job of the newest pipeline built for the current MR revision.
+
+        Newer pipelines (e.g. merge train ones) may not contain the build_rpm job,
+        older pipelines may have been run for an obsolete revision of the MR.
+        Only pipelines run for the current source revision are considered.
+        A successful build_rpm job is preferred, when there is none the newest
+        build_rpm job is returned regardless of its status.
+        """
+        gp, gm = self.get_project_and_mr(url)
+        # get the latest pipelines, newest first
+        pipelines = gm.pipelines.list(order_by='id', sort='desc', per_page=20, get_all=False)
+        if not pipelines:
+            raise Exception(f'Failed to find any pipeline of MR "{url}" (state "{gm.state}").')
+        # check pipelines lazily, newest first, the revision check may need
+        # an extra API call per pipeline
+        matching = 0
+        fallback_job_id: Optional[int] = None
+        for pipeline in pipelines:
+            if not self._pipeline_builds_revision(gp, pipeline, gm.sha):
+                logger.debug('Pipeline %s of MR %s was not run for current revision %s, '
+                             'skipping it', pipeline.id, url, gm.sha)
+                continue
+            matching += 1
+            gpi = gp.pipelines.get(pipeline.id)
+            build_jobs = [j for j in gpi.jobs.list(get_all=True) if j.name == 'build_rpm']
+            if not build_jobs:
+                logger.debug('Pipeline %s of MR %s has no build_rpm job, trying previous one',
+                             gpi.web_url, url)
+                continue
+            for j in build_jobs:
+                if j.status == 'success':
+                    return gp.jobs.get(j.id)
+            logger.debug('Pipeline %s of MR %s has no successful build_rpm job (status "%s"), '
+                         'trying previous one', gpi.web_url, url, build_jobs[0].status)
+            if fallback_job_id is None:
+                fallback_job_id = build_jobs[0].id
+        if fallback_job_id is not None:
+            job = gp.jobs.get(fallback_job_id)
+            logger.warning('No successful build_rpm job found for the current revision %s '
+                           'of MR %s, using job %s with status "%s"',
+                           gm.sha, url, job.web_url, job.status)
+            return job
+        if not matching:
+            raise Exception(
+                f'Failed to find a pipeline for the current revision {gm.sha} of MR "{url}" '
+                f'(state "{gm.state}", {len(pipelines)} pipeline(s) checked).')
+        raise Exception(
+            f'Failed to find pipeline job "build_rpm" in {matching} pipeline(s) '
+            f'for the current revision {gm.sha} of MR "{url}" '
+            f'(state "{gm.state}", {len(pipelines)} pipeline(s) checked).')
 
     @staticmethod
     def _konflux_arch_skipped(
@@ -237,11 +299,7 @@ class RoGTool:
         return list(dict.fromkeys(issues))
 
     def get_mr(self, url: str) -> RoG:
-        (project, number) = self.parse_mr_project_and_number(url)
-        # get project object
-        gp = self.connection.projects.get(project)
-        # git merge request object
-        gm = gp.mergerequests.get(number)
+        _, gm = self.get_project_and_mr(url)
         title = gm.title
         # MR labels, exposed in the event metadata for downstream tooling
         labels = list(gm.labels or [])
@@ -256,7 +314,9 @@ class RoGTool:
             r = re.search(r'Created task: ([0-9]+)', log)
         # parse task id
         if not r:
-            raise Exception(f'Failed to parse build Task ID from "build_rpm" job "{job.web_url}"')
+            raise Exception(
+                f'Failed to parse build Task ID from "build_rpm" job "{job.web_url}" '
+                f'(job status "{job.status}")')
         task_id = r.group(1)
         # parse build target
         r = re.search(r'using target (rhel.*?),', log)
